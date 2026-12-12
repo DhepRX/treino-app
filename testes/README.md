@@ -22,7 +22,7 @@ Na pasta do app (a que tem o `index.html`):
 node testes/rodar.js
 ```
 
-O mesmo comando funciona no PowerShell, Bash e terminal do macOS. Ele inicia o servidor em `http://127.0.0.1:8766/treino-app/`, executa os 19 roteiros em sequência e encerra o servidor. Se a porta estiver ocupada, avisa em vez de usar outro servidor. Não rode testes de rede em paralelo.
+O mesmo comando funciona no PowerShell, Bash e terminal do macOS. Ele inicia o servidor em `http://127.0.0.1:8766/treino-app/`, executa os 20 roteiros em sequência e encerra o servidor. Se a porta estiver ocupada, avisa em vez de usar outro servidor. Não rode testes de rede em paralelo.
 
 Para um roteiro isolado: abra um terminal com `node testes/servidor.js`; em outro, rode por exemplo `node testes/teste-nuvem.js`. Encerre o servidor com Ctrl+C.
 
@@ -34,6 +34,7 @@ Os prints ficam em `testes/prints/`, criada pelos próprios roteiros e ignorada 
 | --- | --- |
 | `teste-aquecimento.js` | Duas linhas iniciais na lista de séries, adicionar/remover, editar peso/repetições, descanso, persistência, exclusão do volume de trabalho, backup e reabertura |
 | `teste-treino-bordas.js` | Séries realizadas fora do plano curto, ajuste e cancelamento de descanso e edição de cargas de aquecimento de backups anteriores |
+| `teste-historico.js` | Séries dos 200 treinos mais recentes preservadas (só os mais antigos viram resumo) e sincronização legada do Claude sem compactar nem apagar histórico |
 | `teste-rotina.js` | Importação local, compras limitadas à semana exibida, virada do dia, medições acima do limite preservadas, backup e escape de texto |
 | `teste-audio.js` | Contagem silenciosa por padrão, opção de apito e liberação do áudio; ciclo de vida do vídeo com player simulado e validação de origem/remetente. Não reproduz o controle de fone do iOS. |
 | `teste-feedback.js` | Respostas opcionais por exercício, persistência/reabertura, plano e modo da sessão, validação dos novos campos e compatibilidade do backup |

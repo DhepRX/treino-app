@@ -21,7 +21,7 @@ O dono usa o app na academia, pelo celular. Textos da interface em **português 
 ## Regras que não podem quebrar
 
 1. **Caminhos relativos** (`./sw.js`, `icon-192.png`). O site roda na subpasta `/treino-app/`.
-2. **Ao publicar qualquer mudança, troque `VERSAO` em `sw.js`** (neste código, `treino-renan-v29`) para o celular pegar a versão nova.
+2. **Ao publicar qualquer mudança, troque `VERSAO` em `sw.js`** (neste código, `treino-renan-v30`) para o celular pegar a versão nova.
 3. **Não mude o formato dos dados salvos sem migração.** Os treinos ficam só no celular (`localStorage`); perder o formato é perder o histórico.
 4. **Não renomeie os `id` dos exercícios** (`a1`…`d6`, `e1`…`e7`): eles são as chaves do histórico e da sugestão de carga. Para trocar um exercício, mude `nome`, `maq`, `como` etc. e mantenha o `id`. Movimento novo ou com carga que não dá para comparar (máquina → halteres ou polia) ganha id novo (próximo: `e8`). O que sai dos treinos continua em `X2` (ou em `W1`), porque `CONHECIDOS` e o histórico dependem dele: `e1` (remada na máquina) saiu em 28/09/2026 e foi trocada pela `e5`; `a3` e `b4` (voador) saíram do C e foram trocados pelas `e6` e `e7` (polia), porque a Smart Fit do dono não tem o voador.
 5. Sem bibliotecas externas além da fonte Archivo do Google Fonts. Sem framework nem dependências npm no app. Playwright é permitido somente para testes; veja `testes/README.md`.
@@ -73,7 +73,8 @@ O dono usa o app na academia, pelo celular. Textos da interface em **português 
 - **Aquecimento:** `warmHTML()` mostra só o lembrete de cardio (`warm['0']`). As chaves antigas `warm['1']` e `warm['2']` continuam aceitas nos backups.
   O aquecimento usa os mesmos `setRowHTML()`, `restRowHTML()` e cronômetros das séries de trabalho. As linhas A1 e A2 do primeiro exercício são sugestões vazias até a interação; uma lista salva, inclusive vazia, tem prioridade. Os ajustes para editar o descanso e remover ficam abaixo da lista. Dados e cronômetros têm chaves separadas das séries de trabalho.
 - **Rotina:** `setupRotina()` liga a importação e formulários; `renderRotina()` desenha a tela. Quantidades desconhecidas são `null`, não zero. Compras somam alimento/unidade/base, descontando somente estoque compatível; a vitamina fracionada tem apenas um total diário. A data da importação não é data da medição. Cotações sempre mantêm a base e a data informadas.
-- **Sincronização legada:** se a rotina ampliar o estado além do limite de `fitForDb()`, ele preserva o histórico local e interrompe a tentativa legada; não compacta/apaga histórico para abrir espaço à extensão. O backup completo em arquivo e no repositório privado continua disponível.
+- **Histórico detalhado:** `compact()` mantém as séries dos `KEEP_DETAIL` (200) treinos mais recentes, cerca de um ano com 4 por semana; os mais antigos guardam só o total (`n`). Um treino ocupa ~1,8 KB; não reduza o limite sem um motivo, porque a compactação apaga detalhes no aparelho.
+- **Sincronização legada:** se o estado passar do limite de `fitForDb()` (240 mil caracteres), ele preserva o histórico local e interrompe a tentativa legada; nunca compacta nem apaga histórico para caber. O backup completo em arquivo e no repositório privado continua disponível.
 - **Séries do treino em andamento:** `curSet()` só devolve séries quando o treino em andamento é o da tela (os ids se repetem entre os treinos da ficha 2).
 - **Peso e repetições digitados uma vez:** `segue()` copia o valor para as séries seguintes; `anterior()` repete o valor da série anterior ao marcar.
 - **Séries e cards minimizados:** `setRowHTML()` desenha uma série (feita vira linha "18 kg × 8 · editar"); `trocarSerie()` redesenha só ela.
@@ -97,7 +98,7 @@ O dono usa o app na academia, pelo celular. Textos da interface em **português 
 
 ## Como testar
 
-Rode `node testes/rodar.js` após preparar o Playwright conforme `testes/README.md`. O comando inicia e encerra o servidor e executa os 19 roteiros sequencialmente, também no PowerShell. Os testes devem falhar com saída diferente de zero quando uma asserção falhar. Chromium com tela de iPhone não substitui validação no Safari e na PWA instalada.
+Rode `node testes/rodar.js` após preparar o Playwright conforme `testes/README.md`. O comando inicia e encerra o servidor e executa os 20 roteiros sequencialmente, também no PowerShell. Os testes devem falhar com saída diferente de zero quando uma asserção falhar. Chromium com tela de iPhone não substitui validação no Safari e na PWA instalada.
 
 Alternativa manual para Bash:
 
