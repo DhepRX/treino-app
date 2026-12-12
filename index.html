@@ -637,7 +637,9 @@ details.how .lbl{font-weight:700}
   const exTela = id => treinoTela(sel).porEx[id];
   const parDe = e => e.par ? treinoDe(e.f, e.w).porEx[e.par] : null;
   const LS = 'treino-renan-v1';
-  const MAX_HIST = 1200, KEEP_DETAIL = 60;
+  // KEEP_DETAIL: treinos mais recentes com as séries guardadas (200 ≈ um ano com 4 por semana, ~1,8 KB cada).
+  // Os mais antigos ficam só com o total de séries.
+  const MAX_HIST = 1200, KEEP_DETAIL = 200;
   const CARDIO = '0'; // As chaves antigas 1 e 2 continuam aceitas nos backups.
   const DESCANSO_AQUECIMENTO = 60, MAX_AQUECIMENTOS = 6;
   const pad2 = n => String(n).padStart(2, '0');
@@ -1332,12 +1334,10 @@ details.how .lbl{font-weight:700}
     compact();
   }
   function fitForDb(){
-    let txt = JSON.stringify(state), keep = KEEP_DETAIL, mudou = false;
-    // A extensão de rotina nunca causa descarte do histórico para caber no sincronizador legado.
-    if (state.rotina && txt.length > 240000) throw new Error('Estado completo excede o limite da sincronização legada; preservado no aparelho.');
-    while (txt.length > 240000 && keep > 10) { keep = Math.floor(keep / 2); compact(keep); txt = JSON.stringify(state); mudou = true; }
-    while (txt.length > 240000 && state.hist.length > 60) { state.hist = state.hist.slice(Math.ceil(state.hist.length / 10)); txt = JSON.stringify(state); mudou = true; }
-    if (mudou) saveLocal();
+    const txt = JSON.stringify(state);
+    // A sincronização legada (só dentro do Claude) nunca compacta nem apaga histórico para caber no limite:
+    // acima dele, ela para e os dados continuam inteiros no aparelho e nos backups.
+    if (txt.length > 240000) throw new Error('Estado completo excede o limite da sincronização legada; preservado no aparelho.');
     return txt;
   }
   function entryMeta(h){ const n = seriesOf(h); return h.interrompido ? (temAquecimento(h) ? 'Interrompido · aquecimento sem séries de trabalho' : 'Interrompido · sem séries concluídas') : h.manual ? (h.fonte ? 'do app da ' + h.fonte : 'marcado à mão') : Math.max(1, Math.round((h.end - h.start) / 60000)) + ' min, ' + n + (n === 1 ? ' série' : ' séries'); }
