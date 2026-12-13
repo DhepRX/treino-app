@@ -46,8 +46,9 @@ h1{font-size:1.75rem;font-weight:800;font-stretch:78%;margin:8px 0 2px;line-heig
 .band h1{margin:0;color:var(--band-ink);font-size:2rem}
 .band h1 span{color:var(--tag)}
 .band .today{color:#D2D2D2;margin:4px 0 0}
-.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:14px 0 2px}
-.views button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:800;font-stretch:85%;font-size:1.02rem;cursor:pointer}
+/* Menu numa linha só (quebra em duas apenas em telas muito estreitas), para o botão de começar caber na primeira tela. */
+.views{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 10px}
+.views button{flex:1 1 auto;min-height:44px;padding:0 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:800;font-stretch:85%;font-size:.86rem;cursor:pointer}
 .views button[aria-pressed="true"]{background:var(--sel);color:var(--sel-ink);border-color:var(--sel)}
 .vt{font-size:1.35rem;font-weight:800;font-stretch:80%;margin:18px 0 2px}
 .vsub{color:var(--muted);margin:0 0 12px}
@@ -64,6 +65,12 @@ button.agenda-dia{cursor:pointer}
 .agenda-dia strong{font-size:1rem}
 .agenda-dia[aria-current="date"]{border-color:var(--ink)}
 .agenda-dia.feito-dia{background:var(--soft)}
+.agenda-curta{padding:10px 12px}
+.agenda-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.agenda-topo .wkcount{margin:0}
+.agenda-topo .minbtn{align-self:center}
+.agenda-curta .agenda-dias{margin:8px 0 0}
+.agenda-curta .agenda-dia{min-height:44px}
 .agenda-editar summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
 .agenda-editar summary::after{content:"▾";margin-left:6px}
 .agenda-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
@@ -110,6 +117,7 @@ button.agenda-dia{cursor:pointer}
 .startrow p{margin:0;color:var(--muted)}
 .startrow .minbtn{margin-left:0;align-self:center}
 .startrow .curta-on{flex:1 1 100%;color:var(--ink);font-weight:700}
+.startrow .som-nota{flex:1 1 100%;font-size:.84rem}
 .aviso-treino{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--soft);border-left:4px solid var(--tag);font-size:.95rem}
 .seguranca{margin:0 0 14px;padding-left:10px;border-left:3px solid var(--line);color:var(--muted);font-size:.84rem;line-height:1.45}
 .wk.trip .rules{margin:4px 0 0}
@@ -373,8 +381,6 @@ details.how .lbl{font-weight:700}
     <button type="button" data-view="progresso" aria-pressed="false">Progresso</button>
     <button type="button" data-view="rotina" aria-pressed="false">Rotina</button>
   </nav>
-  <div class="bkrow"><button type="button" class="btn quiet" id="somAvisos" aria-pressed="false" aria-describedby="somAvisosNota">Apitos: desligados</button></div>
-  <p class="fine" id="somAvisosNota">Descanso com aviso na tela, para acompanhar sua música.</p>
   <div id="vTreino">
     <section id="agendaInicio" aria-label="Agenda desta semana"></section>
     <nav class="tabs" id="tabs" aria-label="Treinos da semana"></nav>
@@ -1210,10 +1216,12 @@ details.how .lbl{font-weight:700}
     }
     return null;
   }
+  const depoisDe = id => ORDEM[(ORDEM.indexOf(id) + 1) % ORDEM.length];
+  // Sequência contínua A → B → C → D → A: continua do último treino concluído (ou da escolha de repetir), sem voltar ao A na segunda.
   function proximo(){
     if (state.cur) return state.cur.wid;
     const h = ultimoTreinoDaFicha();
-    return h ? h.proximo || ORDEM[(ORDEM.indexOf(h.wid) + 1) % ORDEM.length] : 'A';
+    return h ? h.proximo || depoisDe(h.wid) : 'A';
   }
   function diasTreinados(){
     const d = new Set();
@@ -1226,55 +1234,69 @@ details.how .lbl{font-weight:700}
     for (let i = 0; i < n; i++) { const d = new Date(now); d.setDate(now.getDate() - i); if (feitos.has(ymd(d))) c++; }
     return c;
   }
+  // Agenda: cada semana marca quatro dias de treino (agendaTreino guarda os dias; as letras A–D são só as chaves do formato).
+  // Os treinos entram nesses dias na ordem da sequência. Dia de treino perdido não pula treino: o próximo dia recebe o que ficou.
+  const planoDe = inicio => state.agendaTreino?.[ymd(inicio)] || SEMANA_PADRAO;
+  const diasDeTreino = dias => [...new Set(ORDEM.map(id => dias[id]))].sort((a, b) => a - b);
   function planoSemana(data = new Date()){
-    const inicio = segunda(data), chave = ymd(inicio);
-    const dias = state.agendaTreino?.[chave] || SEMANA_PADRAO;
-    const feitos = {};
+    const inicio = segunda(data), chave = ymd(inicio), dias = planoDe(inicio), treino = diasDeTreino(dias), hoje = diasEntre(inicio, data);
+    const feitos = {}, previstos = {};
     for (const h of state.hist) {
       if (h.interrompido || !ORDEM.includes(h.wid) || h.start > Date.now()) continue;
       const dia = diasEntre(inicio, new Date(h.start));
-      if (dia >= 0 && dia < 7) feitos[h.wid] = dia;
+      if (dia >= 0 && dia < 7) feitos[dia] = h.wid;
     }
-    return { chave, inicio, dias, feitos, hoje:diasEntre(inicio, data) };
+    let letra = proximo(), desde = hoje + (diasTreinados().has(ymd(data)) ? 1 : 0);
+    if (state.cur) { previstos[hoje] = state.cur.wid; letra = state.cur.proximo || depoisDe(state.cur.wid); desde = hoje + 1; }
+    for (const dia of treino) {
+      if (dia < desde || Object.hasOwn(feitos, dia)) continue;
+      previstos[dia] = letra;
+      letra = depoisDe(letra);
+    }
+    return { chave, inicio, dias, treino, feitos, previstos, hoje };
   }
-  function sugestaoSemana(semana, de = semana.hoje){
-    return ORDEM.filter(id => !Object.hasOwn(semana.feitos, id) && semana.dias[id] >= de)
-      .sort((a, b) => semana.dias[a] - semana.dias[b])[0] || null;
+  // Dias até o próximo dia de treino da agenda (0 = hoje). Quem já treinou hoje conta a partir de amanhã.
+  function diasAteTreino(data, pularHoje){
+    for (let n = pularHoje ? 1 : 0; n < 14; n++) {
+      const d = new Date(data.getFullYear(), data.getMonth(), data.getDate() + n);
+      if (diasDeTreino(planoDe(segunda(d))).includes((d.getDay() + 6) % 7)) return n;
+    }
+    return null;
   }
   function todayInfo(){
-    const now = new Date(), k = ymd(now);
+    const now = new Date();
     if (state.cur) return { txt:'Treino ' + state.cur.wid + (esquecido(state.cur) ? ' ficou aberto: finalize ou descarte.' : ' em andamento.'), wid:state.cur.wid };
-    const jaFez = diasTreinados().has(k);
+    const jaFez = diasTreinados().has(ymd(now));
     const ultimo = ultimoTreinoDaFicha();
     if (ultimo?.proximo && ultimo.proximo === ultimo.wid) {
       return { txt:(jaFez ? 'Treino de hoje feito. ' : '') + 'Você escolheu repetir o Treino ' + ultimo.wid + ' na próxima sessão.', wid:ultimo.wid };
     }
-    const semana = planoSemana(now), nx = sugestaoSemana(semana, semana.hoje + (jaFez ? 1 : 0));
-    const nome = nx && nx + ' (' + WB[nx].nome + ')';
-    if (jaFez) return { txt:'Treino de hoje feito.' + (nx ? ' Próximo na agenda: ' + nome + '.' : ''), wid:nx || proximo() };
-    if (nx && semana.dias[nx] === semana.hoje) return { txt:'Hoje na agenda: Treino ' + nome + '.', wid:nx };
-    return { txt:nx ? 'Hoje livre. Próximo na agenda: ' + nome + ' · ' + DIAS_SEMANA[semana.dias[nx]].toLowerCase() + '.' : 'Hoje livre. Confira a agenda da semana.', wid:nx || proximo() };
+    const nx = proximo(), nome = nx + ' (' + WB[nx].nome + ')', n = diasAteTreino(now, jaFez);
+    const quando = n === 1 ? ' · amanhã' : n > 1 ? ' · ' + DIAS_SEMANA[(now.getDay() + 6 + n) % 7].toLowerCase() : '';
+    if (jaFez) return { txt:'Treino de hoje feito. Próximo na agenda: ' + nome + quando + '.', wid:nx };
+    if (n === 0) return { txt:'Hoje na agenda: Treino ' + nome + '.', wid:nx };
+    return { txt:'Dia livre na agenda. Próximo: Treino ' + nome + quando + '.', wid:nx };
   }
 
   function agendaHTML(semana, editar = false){
-    const { dias, feitos, hoje, inicio } = semana;
-    const letras = Object.fromEntries(ORDEM.map(id => [dias[id], id]));
+    const { treino, feitos, previstos, hoje, inicio } = semana;
     const fim = new Date(inicio); fim.setDate(inicio.getDate() + 6);
-    let html = '<div class="card agenda"><div class="wkhead"><h3>Esta semana</h3><span>' + dm(inicio) + ' a ' + dm(fim) + '</span></div>' +
-      '<p class="wkcount" data-agenda-contagem>' + Object.keys(feitos).length + ' de 4 treinos feitos</p><ul class="agenda-dias">';
-    html += DIAS_SEMANA.map((nome, i) => {
-      const id = letras[i], feito = id && Object.hasOwn(feitos, id);
+    const feitosN = Object.keys(feitos).length;
+    const contagem = '<p class="wkcount" data-agenda-contagem>' + feitosN + (feitosN > treino.length ? '' : ' de ' + treino.length) + ' treinos feitos</p>';
+    const grade = '<ul class="agenda-dias">' + DIAS_SEMANA.map((nome, i) => {
+      const feito = feitos[i], id = feito || previstos[i];
       const classe = ' class="agenda-dia' + (feito ? ' feito-dia' : '') + '"' + (hoje === i ? ' aria-current="date"' : '');
-      const feitoOutroDia = feito && feitos[id] !== i ? '<small>' + DIAS_SEMANA[feitos[id]].slice(0,3) + '</small>' : '';
-      const conteudo = '<span>' + nome.slice(0,3) + '</span><strong>' + (id ? id + (feito ? ' ✓' : '') : '–') + '</strong>' + feitoOutroDia;
-      const rotulo = nome + (id ? ', treino ' + id + (feito ? ', feito ' + DIAS_SEMANA[feitos[id]].toLowerCase() : ', planejado') : ', dia livre');
+      const conteudo = '<span>' + nome.slice(0,3) + '</span><strong>' + (id ? id + (feito ? ' ✓' : '') : '–') + '</strong>';
+      const rotulo = nome + (feito ? ', treino ' + feito + ' feito' : id ? ', treino ' + id + (state.cur && i === hoje ? ' em andamento' : ' planejado')
+        : treino.includes(i) && i < hoje ? ', dia de treino sem registro' : ', dia livre');
       return '<li>' + (id ? '<button type="button" data-open="' + id + '"' + classe + ' aria-label="' + rotulo + '">' + conteudo + '</button>'
         : '<div' + classe + ' aria-label="' + rotulo + '">' + conteudo + '</div>') + '</li>';
     }).join('') + '</ul>';
-    if (!editar) return html + '<button type="button" class="minbtn" data-editar-agenda>Trocar dia</button></div>';
-    html += '<details class="agenda-editar"><summary>Trocar dia</summary><p class="wkcount">A troca vale para esta semana. Escolher um dia ocupado troca os dois treinos.</p><div class="agenda-campos">';
-    html += ORDEM.map(id => '<label>Treino ' + id + '<select data-agenda-troca="' + id + '">' +
-      DIAS_SEMANA.map((nome, i) => '<option value="' + i + '"' + (dias[id] === i ? ' selected' : '') + '>' + nome + '</option>').join('') + '</select></label>').join('');
+    if (!editar) return '<div class="card agenda agenda-curta"><div class="agenda-topo">' + contagem + '<button type="button" class="minbtn" data-editar-agenda>Trocar dia</button></div>' + grade + '</div>';
+    let html = '<div class="card agenda"><div class="wkhead"><h3>Esta semana</h3><span>' + dm(inicio) + ' a ' + dm(fim) + '</span></div>' + contagem + grade;
+    html += '<details class="agenda-editar"><summary>Trocar dia</summary><p class="wkcount">A troca vale para esta semana. Os treinos seguem a sequência nos dias escolhidos.</p><div class="agenda-campos">';
+    html += treino.map((dia, k) => '<label>' + (k + 1) + 'º dia de treino<select data-agenda-dia="' + dia + '">' +
+      DIAS_SEMANA.map((nome, i) => '<option value="' + i + '"' + (i === dia ? ' selected' : treino.includes(i) ? ' disabled' : '') + '>' + nome + '</option>').join('') + '</select></label>').join('');
     return html + '</div></details></div>';
   }
 
@@ -1282,7 +1304,7 @@ details.how .lbl{font-weight:700}
     const now = new Date(), nx = todayInfo().wid, ult = {};
     state.hist.forEach(h => { if (!h.interrompido) ult[h.wid] = h.start; });
     let html = '<h2 class="vt">Agenda de treino</h2>' + agendaHTML(planoSemana(now), true) +
-      '<p class="vsub">Toque em um treino para abrir. Nos dias livres, faça descanso ou atividade leve.</p><ul class="days seq">';
+      '<p class="vsub">Toque em um treino para abrir. A sequência A, B, C e D continua de onde parou: se perder um dia, o treino passa para o próximo dia de treino, sem dobrar. Nos dias livres, descanse ou faça uma atividade leve.</p><ul class="days seq">';
     html += ORDEM.map(id => {
       const w = WB[id];
       let st;
@@ -1298,18 +1320,15 @@ details.how .lbl{font-weight:700}
     $('vSemanas').innerHTML = html;
   }
   function trocarDiaAgenda(campo){
-    const semana = planoSemana(), id = campo.dataset.agendaTroca, dia = Number(campo.value);
-    if (!ORDEM.includes(id) || !Number.isInteger(dia) || dia < 0 || dia > 6 || semana.dias[id] === dia) return;
-    const dias = { ...semana.dias };
-    const ocupado = ORDEM.find(letra => dias[letra] === dia);
-    if (ocupado) dias[ocupado] = dias[id];
-    dias[id] = dia;
-    state.agendaTreino = { ...state.agendaTreino, [semana.chave]:dias };
+    const semana = planoSemana(), de = Number(campo.dataset.agendaDia), para = Number(campo.value);
+    if (!semana.treino.includes(de) || !Number.isInteger(para) || para < 0 || para > 6 || semana.treino.includes(para)) return;
+    const novos = semana.treino.map(dia => dia === de ? para : dia).sort((a, b) => a - b);
+    state.agendaTreino = { ...state.agendaTreino, [semana.chave]:Object.fromEntries(ORDEM.map((id, i) => [id, novos[i]])) };
     if (!state.cur) sel = todayInfo().wid;
     commit(); nuvemAgendar(); renderAll();
     $('vSemanas').querySelector('.agenda-editar').open = true;
-    $('vSemanas').querySelector('[data-agenda-troca="' + id + '"]').focus({ preventScroll:true });
-    say('Agenda atualizada. Treino ' + id + ' na ' + DIAS_SEMANA[dia].toLowerCase() + '.');
+    $('vSemanas').querySelector('[data-agenda-dia="' + para + '"]').focus({ preventScroll:true });
+    say('Agenda atualizada: o treino de ' + DIAS_SEMANA[de].toLowerCase() + ' passou para ' + DIAS_SEMANA[para].toLowerCase() + '.');
   }
 
   // ---------------- registros e calendário ----------------
@@ -1809,6 +1828,7 @@ details.how .lbl{font-weight:700}
           (temTronco(w) ? '<button type="button" class="minbtn" data-curta="tronco">' + (curta.tronco ? 'Tirar o tronco' : 'Incluir o tronco') + '</button>' : '') +
           '<button type="button" class="minbtn" data-curta="sair">Voltar ao treino completo</button>';
       } else if (w.f >= 2) html += '<button type="button" class="minbtn" data-curta="ligar">Versão curta</button>';
+      html += somHTML();
     } else if (outro) {
       html += '<p>O Treino ' + c.wid + ' está em andamento. Termine ou descarte ele para começar este.</p><button type="button" class="btn" data-go="' + c.wid + '">Voltar para o Treino ' + c.wid + '</button>';
     } else if (hoje && hoje.wid === w.id) {
@@ -1817,7 +1837,7 @@ details.how .lbl{font-weight:700}
       html += jaTreinouHTML(hoje);
     } else {
       html += '<button type="button" class="btn primary" data-act="start">Começar o Treino ' + w.id + '</button>' +
-        (nova ? '<button type="button" class="btn" data-curta="ligar">Versão curta</button>' : '');
+        (nova ? '<button type="button" class="btn" data-curta="ligar">Versão curta</button>' : '') + somHTML();
     }
     html += '</div>';
     if (nova) html += avisosHTML(w);
@@ -1834,7 +1854,7 @@ details.how .lbl{font-weight:700}
         '</select></label><p class="fine">Só as séries feitas serão contadas. Sem séries de trabalho, a fila fica onde estava. Não há séries para compensar depois.</p></details>';
       html += '<div class="finish"><button type="button" class="btn primary" data-act="finish">Finalizar treino</button><button type="button" class="btn quiet" data-act="discard">Descartar</button></div>';
     }
-    html += '<p class="note">Perdeu um dia? Ajuste a agenda da semana sem dobrar o treino.</p>';
+    html += '<p class="note">Perdeu um dia? A sequência continua no próximo dia de treino, sem dobrar.</p>';
     $('workout').innerHTML = html;
     progressText();
   }
@@ -2031,10 +2051,16 @@ details.how .lbl{font-weight:700}
   const LS_SOM = 'treino-renan-som';
   let somAvisos = false;
   try { somAvisos = localStorage.getItem(LS_SOM) === '1'; } catch {}
+  // Botão Apitos na linha de começar/acompanhar o treino; a nota só aparece com os apitos ligados.
+  const somNota = () => somAvisos ? 'O apito pode pausar a música no iPhone. Desligue para priorizar sua música.' : 'Descanso com aviso na tela, para acompanhar sua música.';
+  function somHTML(){
+    return '<button type="button" class="minbtn" id="somAvisos" aria-pressed="' + somAvisos + '" aria-describedby="somAvisosNota">Apitos: ' + (somAvisos ? 'ligados' : 'desligados') + '</button>' +
+      '<p class="som-nota" id="somAvisosNota"' + (somAvisos ? '' : ' hidden') + '>' + somNota() + '</p>';
+  }
   function renderSom(){
-    $('somAvisos').setAttribute('aria-pressed', String(somAvisos));
-    $('somAvisos').textContent = 'Apitos: ' + (somAvisos ? 'ligados' : 'desligados');
-    $('somAvisosNota').textContent = somAvisos ? 'O apito pode pausar a música no iPhone. Desligue para priorizar sua música.' : 'Descanso com aviso na tela, para acompanhar sua música.';
+    const botao = $('somAvisos'), nota = $('somAvisosNota');
+    if (botao) { botao.setAttribute('aria-pressed', String(somAvisos)); botao.textContent = 'Apitos: ' + (somAvisos ? 'ligados' : 'desligados'); }
+    if (nota) { nota.textContent = somNota(); nota.hidden = !somAvisos; }
   }
   function fecharAudio(){
     clearTimeout(audioFim); audioFim = null;
@@ -2044,13 +2070,13 @@ details.how .lbl{font-weight:700}
       try { Promise.resolve(anterior.close()).catch(() => {}); } catch {}
     }
   }
-  $('somAvisos').addEventListener('click', () => {
+  document.addEventListener('click', ev => {
+    if (!ev.target.closest('#somAvisos')) return;
     somAvisos = !somAvisos;
     try { localStorage.setItem(LS_SOM, somAvisos ? '1' : '0'); } catch {}
     if (!somAvisos) fecharAudio();
     renderSom();
   });
-  renderSom();
   // Áudio só com escolha explícita: até um buffer silencioso pode pausar a música no iOS.
   function somOn(){
     if (!somAvisos || document.visibilityState !== 'visible' || videoAtivo) return;
@@ -2352,7 +2378,7 @@ details.how .lbl{font-weight:700}
     if (r && rest) { if (r.dataset.rest === 'skip') { rest = null; fecharAudio(); } else { rest.end += 30000; rest.total += 30; } updateDock(); return; }
   });
   $('vSemanas').addEventListener('change', ev => {
-    if (ev.target.matches('[data-agenda-troca]')) trocarDiaAgenda(ev.target);
+    if (ev.target.matches('[data-agenda-dia]')) trocarDiaAgenda(ev.target);
   });
   $('workout').addEventListener('click', ev => {
     const adapt = ev.target.closest('[data-adaptacao-concluida]');
